@@ -28,6 +28,16 @@
 /* There 256 possible IP protocols */
 #define IP_PROTOS 	0xFF
 
+/* Used for printing packet info. 
+ * For IP, this will be OFF by default, but ON for UDP, ARP, and ICMP.*/
+#define PRINT_IP4_INFO
+
+#ifdef PRINT_IP4_INFO
+	#define ip4_print(...) kprintf(__VA_ARGS__)
+#else
+	#define ip4_print(...) do { } while (0)
+#endif
+
 /* Array based handling based on the IP packets type. */
 typedef struct ip_proto_handler_t {
 	void (*handler) (pkt_buff* pkt);
@@ -43,39 +53,67 @@ static const ip_proto_handler handlers[IP_PROTOS] = {
 	},
 };
 
-/* Statically defined, global IP address */
+/* Statically defined, global IP address.
+ * This will obviosly have to be changed once DHCP is configured in user space.*/
 static const uint8_t ip4_addr[4] = {192, 168, 100, 2}; 
 
 /* Print an IPv4 address */
 static void print_ip(uint8_t* ip) {
-	/* New lining left to the calling function */
-	for(size_t pos = 0; pos < 4; pos++) {
-		kprintf("%d:", ip[pos]);
-	}
+	/* Newlining left to the calling function */
+	ip4_print("%d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]);
 }
 
-/* Print the header info of an IPv4 Packet. */
+/* Print some general info about a RX IP packet.
+ * SRC and DEST IPs, as well as the size of the packet.
+ * TX does something extremely similar. */
+static void print_ip4_rx(pkt_buff* pkt) {
+	/* Cast this to an IP pkt. */
+	ip4_packet* ip4_pkt = (ip4_packet*) pkt -> data;
+	
+	ip4_print("IPv4[RX] ");
+	print_ip(ip4_pkt -> source_addr);
+	ip4_print(" -> ");
+	print_ip(ip4_pkt -> dest_addr);
+	
+	/* Just print the total length of the packet, do not worry about
+	 * removing the legnth of the header in this case, as there is no 
+	 * message carried directly inside of the IPv4 packet itself. */
+	uint16_t len = ntohs(ip4_pkt -> len);
+	ip4_print(" Length: %d\n", len);
+}
+static void print_ip4_tx(pkt_buff* pkt) {
+	/* See above function if confused. 
+	 * Only thing that changes is RX -> TX. */
+	ip4_packet* ip4_pkt = (ip4_packet*) pkt -> data;
+	ip4_print("IPv4[TX] ");
+	print_ip(ip4_pkt -> source_addr);
+	ip4_print(" -> ");
+	print_ip(ip4_pkt -> dest_addr);
+	uint16_t len = ntohs(ip4_pkt -> len);
+	ip4_print(" Length: %d\n", len);
+}
+
+/* Print the header info of an IPv4 Packet.
+ * This is primarily used for debugging the entire packet.
+ * The functions above are preferred for printing relevant info to terminal. */
 static void print_ip4_info(ip4_packet* packet) {
 	uint8_t ver_ihl = packet -> version_ihl;
-	kprintf("Version: %x, IHL: %x, ", GET_VERSION(ver_ihl), GET_IHL(ver_ihl));
+	ip4_print("Version: %x, IHL: %x, ", GET_VERSION(ver_ihl), GET_IHL(ver_ihl));
 
 	uint8_t dscp_ecn = packet -> dcsp_ecn;
-	kprintf("DSCP: %x, ECN: %x\n", GET_DSCP(dscp_ecn), GET_ENC(dscp_ecn));
-	
-	kprintf("LEN: %d, ID: %x, ", ntohs(packet -> len), ntohs(packet -> id));
+	ip4_print("DSCP: %x, ECN: %x\n", GET_DSCP(dscp_ecn), GET_ENC(dscp_ecn));
+	ip4_print("LEN: %d, ID: %x, ", ntohs(packet -> len), ntohs(packet -> id));
 
 	uint16_t fl_fr = ntohs(packet -> flag_frag);
-	kprintf("FLAGS: %x, FRAG: %x \n", GET_FLAGS(fl_fr), GET_FRAG(fl_fr));
-	
-	kprintf("TTL: %x, PROTO: %x\n", packet -> ttl, packet -> proto);
+	ip4_print("FLAGS: %x, FRAG: %x \n", GET_FLAGS(fl_fr), GET_FRAG(fl_fr));
+	ip4_print("TTL: %x, PROTO: %x\n", packet -> ttl, packet -> proto);
+	ip4_print("CHEKSUM: %x \n", ntohs(packet -> h_chksm));
 
-	kprintf("CHEKSUM: %x \n", ntohs(packet -> h_chksm));
-
-	kprintf("SOURCE IP: ");
+	ip4_print("SOURCE IP: ");
 	print_ip(packet -> source_addr);
-	kprintf(" DEST IP: ");
+	ip4_print(" DEST IP: ");
 	print_ip(packet -> dest_addr);
-	kprintf("\n");
+	ip4_print("\n");
 } 
 
 /* Send an IP4 packet to Ethernet layer */
@@ -109,7 +147,8 @@ void ip4_send(pkt_buff* pkt) {
 	/* Calculate the checksum. */
 	uint16_t chksm = htons(inet_checksum(ip4_pkt, sizeof(ip4_packet)));
 	ip4_pkt -> h_chksm = chksm;
-	kprintf("test...");
+	print_ip4_tx(pkt);
+
 	/* Send to ethernet layer. */
 	eth_send(pkt);
 }
@@ -128,14 +167,12 @@ void ip4_recv(pkt_buff* pkt) {
 	size_t header_len = GET_IHL(ip4_pkt -> version_ihl) << 2;
 	size_t total_len  = ntohs(ip4_pkt -> len);
 	pkt -> trans_length = total_len - header_len;
+	print_ip4_rx(pkt);
 
 	/* Increment... FIX! */
 	pkt_buff_pull(pkt, header_len);
-
 	/* Call the relevant L4 Protocol. */
 	handlers[protocol].handler(pkt);
-
-	//print_ip4_info((ip4_packet*) pkt -> data);
 }
 
 uint8_t* ret_ip(void) {

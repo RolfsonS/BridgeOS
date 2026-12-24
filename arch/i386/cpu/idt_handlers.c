@@ -34,8 +34,8 @@ void irq_1_handler(void) {
 	char c = inb(0x60);
 	char arr[2] = {c, '\0'};
 
-	terminal_setcolor(4);
-	terminal_writestring(arr);
+//	terminal_setcolor(4);
+//	terminal_writestring(arr);
 
 	/* Send end of interrupt command - Pin 1 */
 	pic_sendEOI(1);

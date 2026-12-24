@@ -20,9 +20,9 @@
 // #define DEBUG_HEAP_FPSLAB
 // #define DEBUG_HEAP_FREEAD
 // #define DEBUG_HEAP_HASHI
-#define DEBUG_HEAP_ALLCLS
-#define DEBUG_HEAP_ALLELS
-#define DEBUG_HEAP_LFREE
+// #define DEBUG_HEAP_ALLCLS
+// #define DEBUG_HEAP_ALLELS
+// #define DEBUG_HEAP_LFREE
 
 #ifdef DEBUG_HEAP_SLAB 
 	#define heap_debug_slab(...) kprintf(__VA_ARGS__)

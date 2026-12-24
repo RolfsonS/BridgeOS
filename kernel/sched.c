@@ -331,8 +331,6 @@ static void init_ready_queues() {
 
 /* This function will be used to start multitasking */
 void init_multitasking() {
-	kprintf("Hello World\n");
-
 	/* Initialize all of the ready queues. */
 	init_ready_queues();
 
@@ -345,8 +343,6 @@ void init_multitasking() {
 	task_main -> CR3  = fetch_CR3();
 	add_ready(task_main, 0);
 	current_TCB = task_main;
-
-	kprintf("ALL DONE\n");
 }
 
 

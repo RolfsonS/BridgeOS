@@ -12,7 +12,18 @@
 #include <net/arp.h>
 #include <net/ip4.h>
 
-/* Ethernet device */
+/* Similar to IP4, general printing for ethernet is turned OFF by default. */
+#define PRINT_ETH_INFO
+
+#ifdef PRINT_ETH_INFO
+	#define eth_print(...) kprintf(__VA_ARGS__)
+#else
+	#define eth_print(...) do { } while (0)
+#endif
+
+/* Ethernet device.
+ *
+ * TODO: Fix this, add a clean way to add network devices. */
 net_dev_t* eth_dev; 
 
 /* Mask  lower 16 bits of Ethertype to find the correct handler, 
@@ -36,6 +47,73 @@ static const eth_type_handler handlers[ETHER_TYPES] = {
 	},
 };
 
+/* Print general info of a received ethernet frame.
+ * This will the source and destination MAC addresses, as well as
+ * the ethertype. TX function does practicall the exact same thing. */
+static void print_eth_rx(pkt_buff* pkt) {
+	/* Cast the pkt_buff data to an eth frame. */
+	eth_frame* eth_frm = (eth_frame*) pkt -> data;
+
+	/* This makes things a little easier to work with. */
+	uint8_t* src = eth_frm -> src;
+	uint8_t* dst = eth_frm -> dest;
+	eth_print("ETH[RX] %d:%d:%d:%d:%d:%d -> %d:%d:%d:%d:%d:%d, EtherType: ",
+			src[0], src[1], src[2], src[3], src[4], src[5],
+			dst[0], dst[1], dst[2], dst[3], dst[4], dst[5]);
+	/* Depending on what is stored in the Ethertype, print the relevant info. */
+	uint16_t type = ntohs(eth_frm -> type);
+	switch(type) {
+		case 0x0800: 
+			eth_print("IPv4");
+			break;
+		case 0x806: 
+			eth_print("ARP");
+			break;
+		default:
+			eth_print("UNKNWON");
+	}
+	eth_print("\n");
+}
+static void print_eth_tx(pkt_buff* pkt) {
+	/* If confused, look at the function above. */
+	eth_frame* eth_frm = (eth_frame*) pkt -> data;
+	uint8_t* src = eth_frm -> src;
+	uint8_t* dst = eth_frm -> dest;
+	eth_print("ETH[RX] %d:%d:%d:%d:%d:%d -> %d:%d:%d:%d:%d:%d, EtherType: ",
+			src[0], src[1], src[2], src[3], src[4], src[5],
+			dst[0], dst[1], dst[2], dst[3], dst[4], dst[5]);
+	uint16_t type = ntohs(eth_frm -> type);
+	switch(type) {
+		case 0x0800: 
+			eth_print("IPv4");
+			break;
+		case 0x806: 
+			eth_print("ARP");
+			break;
+		default:
+			eth_print("UNKNWON");
+	}
+	eth_print("\n");
+}
+
+/* Print the ethernet frame info.
+ * This will stick around but is not going to be used. */
+void print_eth_info(eth_frame* eth) {
+	/* Print destination MAC address. */
+	eth_print("Dest: ");
+	for(size_t dst = 0; dst < 6; dst++) {
+		eth_print("%x:", *((eth -> dest) + dst));
+	}
+	
+	/* Print source MAC address. */
+	kprintf("\nSrc: ");
+	for(size_t src = 0; src < 6; src++) {
+		eth_print("%x:", *((eth -> src) + src));
+	}
+
+	/* Print EtherType */
+	eth_print("\nEtherType: %x\n", ntohs(eth -> type));
+}
 /* Receive an ethernet frame from the layer below */
 static void eth_recv(pkt_buff* pkt) {
 	/* Cast and call correct protocol based on Ethertype */
@@ -44,14 +122,13 @@ static void eth_recv(pkt_buff* pkt) {
 
 	/* Set the MAC address of the Sender. */
 	memcpy(pkt -> MAC, frame -> src, sizeof(pkt -> MAC));
+	print_eth_rx(pkt);
 
 	/* Move the data to the next location */
 	pkt_buff_pull(pkt, sizeof(eth_frame));
 
 	/* Call L3 receive protocl. */
 	handlers[ether_type & ETHER_MASK].handler(pkt);
-
-	// print_eth_info((eth_frame*)pkt -> data);
 }
 
 /* Send an ethernet frame */
@@ -67,6 +144,7 @@ void eth_send(pkt_buff* pkt) {
 	memcpy(frame -> dest, pkt -> MAC, sizeof(pkt -> MAC));
 	memcpy(frame -> src, get_mac(), sizeof(pkt -> MAC));
 	frame -> type = htons(pkt -> n_type);
+	print_eth_tx(pkt);
 
 	/* Send the frame to DD */
 	eth_dev -> send(pkt);
@@ -78,24 +156,8 @@ void register_net_dev(net_dev_t* net_dev) {
 	eth_dev -> recv = eth_recv;
 }
 
-/* Print the ethernet frame info*/
-void print_eth_info(eth_frame* eth) {
-	/* Print destination MAC address. */
-	kprintf("Dest: ");
-	for(size_t dst = 0; dst < 6; dst++) {
-		kprintf("%x:", *((eth -> dest) + dst));
-	}
-	
-	/* Print source MAC address. */
-	kprintf("\nSrc: ");
-	for(size_t src = 0; src < 6; src++) {
-		kprintf("%x:", *((eth -> src) + src));
-	}
-
-	/* Print EtherType */
-	kprintf("\nEtherType: %x\n", ntohs(eth -> type));
-}
-
 uint8_t* get_mac() {
 	return eth_dev -> MAC;
 }
+
+
