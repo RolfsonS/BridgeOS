@@ -36,11 +36,17 @@ build/%.o: %.s
 	mkdir -p $(dir $@)
 	$(AS) $< -o $@
 
-run: build/myos.iso
+run-tap: build/myos.iso
 	qemu-system-i386 -cdrom build/myos.iso \
  		-netdev tap,id=n0,ifname=tap0,script=no,downscript=no \
 		-device e1000,netdev=n0,mac=52:54:00:12:34:56 \
 		-object filter-dump,id=f0,netdev=n0,file=net.pcap &
+
+run: build/myos.iso
+	qemu-system-i386 -cdrom build/myos.iso \
+		-netdev user,id=n0,net=192.168.100.0/24,host=192.168.100.1,hostfwd=udp::5555-192.168.100.2:5555 \
+		-device e1000,netdev=n0,mac=52:54:00:12:34:56 \
+		-object filter-dump,id=f0,netdev=n0,file=net.pcap
 
 clean:
 	rm -rf build
