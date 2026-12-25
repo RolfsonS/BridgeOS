@@ -11,11 +11,18 @@
 #include <net/icmp.h>
 #include <net/net.h>
 
+/* This will be turned ON by default. */
+#define PRINT_ICMP_INFO
+
+#ifdef PRINT_ICMP_INFO
+	#define icmp_print(...) kprintf(__VA_ARGS__)
+#else 
+	#define icmp_print(...) do { } while (0)
+#endif
+
 /* Start with 16 ICMP types. */
 #define ICMP_TYPES	0xF
-
 static void icmp_echo_req(pkt_buff* pkt);
-
 
 /* Similar to ETH and IP4, use an array indexed based on ICMP Type. */
 typedef struct icmp_handler_t {
@@ -28,12 +35,48 @@ static const icmp_handler handlers[ICMP_TYPES] = {
 	},
 };
 
+/* General ICMP packet printing, used for debugging. */
 static void print_icmp_info(icmp_packet* packet) {
 	uint8_t t = packet -> type;
 	uint8_t c = packet -> code;
 	uint16_t chsm = ntohs(packet -> checksum);
-	kprintf("TYPE: %x, CODE: %x, CHKSM: %x\n", t, c, chsm);
+	icmp_print("TYPE: %x, CODE: %x, CHKSM: %x\n", t, c, chsm);
+}
 
+/* Print reception and transmission of ICMP packets. */
+static void print_icmp_rx(pkt_buff* pkt) {
+	icmp_packet* icmp_pkt = (icmp_packet*) pkt -> data;
+	uint8_t type = icmp_pkt -> type;
+	switch(type) {
+		case ECHO_REPLY:
+			icmp_print("PING Reply From ");
+			break;
+		case ECHO_REQUEST:
+			icmp_print("PING Request From ");
+			break;
+		default: 
+			break;
+	}
+	uint8_t* ip = pkt -> IP;
+	icmp_print("%d.%d.%d.%d \n", 
+			ip[0], ip[1], ip[2], ip[3]);
+}
+static void print_icmp_tx(pkt_buff* pkt) {
+	icmp_packet* icmp_pkt = (icmp_packet*) pkt -> data;
+	uint8_t type = icmp_pkt -> type;
+	switch(type) {
+		case ECHO_REPLY:
+			icmp_print("PING Reply to ");
+			break;
+		case ECHO_REQUEST:
+			icmp_print("PING Request to");
+			break;
+		default: 
+			break;
+	}
+	uint8_t* ip = pkt -> IP;
+	icmp_print("%d.%d.%d.%d \n", 
+			ip[0], ip[1], ip[2], ip[3]);
 }
 
 static void icmp_echo_req(pkt_buff* pkt) {
@@ -51,9 +94,9 @@ static void icmp_echo_req(pkt_buff* pkt) {
 	/* Set relevant pkt_buff meta data, incluing network layer type and size */
 	pkt -> t_type = TRANS_ICMP;
 	pkt -> size = pkt -> trans_length;
+	print_icmp_tx(pkt);
 
 	/* Send this IP stack. */
-	//print_icmp_info(icmp_pkt);
 	ip4_send(pkt);
 }
 
@@ -61,13 +104,11 @@ static void icmp_echo_req(pkt_buff* pkt) {
 void icmp_recv(pkt_buff* pkt) {
 	/* Cast to ICMP packet, then make decision */
 	icmp_packet* icmp_pkt = (icmp_packet*) pkt -> data;
-	// print_icmp_info(icmp_pkt);
 
 	/* Check the type, pass to the correct layer (also may need to cast payload) */
 	uint8_t type = icmp_pkt -> type;
+	print_icmp_rx(pkt);
 	handlers[type].handler(pkt);
-
-	//print_icmp_info(packet);
 }
 
 /* Compute the Checksum of a packet */

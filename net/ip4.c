@@ -13,6 +13,8 @@
 #include <net/net.h>
 #include <net/udp.h>
 
+#include <drivers/terminal.h>
+
 /* Macros for certain IP4 packet fields */
 #define GET_VERSION(n)	((n) >> 4u)
 #define GET_IHL(n) 	((n) & 0x0F)
@@ -69,7 +71,8 @@ static void print_ip(uint8_t* ip) {
 static void print_ip4_rx(pkt_buff* pkt) {
 	/* Cast this to an IP pkt. */
 	ip4_packet* ip4_pkt = (ip4_packet*) pkt -> data;
-	
+	terminal_setcolor(VGA_COLOR_LIGHT_CYAN);
+
 	ip4_print("IPv4[RX] ");
 	print_ip(ip4_pkt -> source_addr);
 	ip4_print(" -> ");
@@ -80,17 +83,21 @@ static void print_ip4_rx(pkt_buff* pkt) {
 	 * message carried directly inside of the IPv4 packet itself. */
 	uint16_t len = ntohs(ip4_pkt -> len);
 	ip4_print(" Length: %d\n", len);
+	terminal_setcolor(VGA_COLOR_WHITE);
 }
 static void print_ip4_tx(pkt_buff* pkt) {
 	/* See above function if confused. 
 	 * Only thing that changes is RX -> TX. */
 	ip4_packet* ip4_pkt = (ip4_packet*) pkt -> data;
+	terminal_setcolor(VGA_COLOR_LIGHT_CYAN);
+
 	ip4_print("IPv4[TX] ");
 	print_ip(ip4_pkt -> source_addr);
 	ip4_print(" -> ");
 	print_ip(ip4_pkt -> dest_addr);
 	uint16_t len = ntohs(ip4_pkt -> len);
 	ip4_print(" Length: %d\n", len);
+	terminal_setcolor(VGA_COLOR_WHITE);
 }
 
 /* Print the header info of an IPv4 Packet.

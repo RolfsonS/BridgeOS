@@ -12,6 +12,8 @@
 #include <net/ip4.h>
 #include <net/net.h>
 
+#include <drivers/terminal.h>
+
 #define HT_ETH 		0x1
 #define PT_IP4		0x800
 #define HL_ETH 		0x6
@@ -21,6 +23,15 @@
 
 #define ARP_CACHE_SIZE 	10
 
+/* ARP is also an "endpoint" protocol, so this is turned ON by default. */
+#define PRINT_ARP_INFO
+
+#ifdef PRINT_ARP_INFO
+	#define arp_print(...) kprintf(__VA_ARGS__)
+#else
+	#define arp_print(...) kprintf(__VA_ARGS__)
+#endif
+ 
 /* Statically initialized ARP cache for now.
  * I want to look into creating a vector for this stuff, need to implement that and mem allocator.
  *
@@ -30,48 +41,91 @@ arp_cache_entry arp_cache[ARP_CACHE_SIZE];
 
 static void print_mac(uint8_t* mac) {
 	/* New lining left to the calling function */
-	for(size_t pos = 0; pos < 6; pos++) {
-		kprintf("%x:", mac[pos]);
-	}
+	arp_print("%X:%X:%X:%X:%X:%X",
+			mac[0], mac[1], mac[2], 
+			mac[3], mac[4], mac[5]);		
 }
 
 static void print_ip(uint8_t* ip) {
 	/* New lining left to the calling function */
-	for(size_t pos = 0; pos < 4; pos++) {
-		kprintf("%d:", ip[pos]);
-	}
+	arp_print("%d.%d.%d.%d",
+			ip[0], ip[1], ip[2], ip[3]);
 }
 
+/* Print all information for ARP packets. */
 static void print_arp_info(arp_packet* packet) {
 	/* Print all relevant fields. Convert Byte Ordering.(See net/arp.h)*/
 	uint16_t ht = ntohs(packet -> htype);
 	uint16_t pt = ntohs(packet -> ptype);
-	kprintf("HTYPE: %x, PTYPE: %x\n", ht, pt);
+	arp_print("HTYPE: %x, PTYPE: %x\n", ht, pt);
 
 	uint8_t hl = packet -> hlen;
 	uint8_t pl = packet -> plen;
-	kprintf("HLEN: %x, PLEN: %x\n", hl, pl);
+	arp_print("HLEN: %x, PLEN: %x\n", hl, pl);
 
 	uint16_t op = ntohs(packet -> oper);
-	kprintf("OPER: %x\n", op);
+	arp_print("OPER: %x\n", op);
 
 	/* Sender MAC address. */
-	kprintf("Sender MAC: ");
+	arp_print("Sender MAC: ");
 	print_mac(packet -> sha);
 
 	/* Sender IPv4 (for now) address. */
-	kprintf("\nSender IP: ");
+	arp_print("\nSender IP: ");
 	print_ip(packet -> spa);
 
 	/* Target MAC address. */
-	kprintf("\nTarget MAC: ");
+	arp_print("\nTarget MAC: ");
 	print_mac(packet -> tha);
 
 	/* Target IPv4. */
-	kprintf("\nTarget IP: ");
+	arp_print("\nTarget IP: ");
 	print_ip(packet -> tpa);
 	
-	kprintf("\n");
+	arp_print("\n");
+}
+
+static void print_arp_rx(pkt_buff* pkt) {
+	/* Cast the pkt_buff data to an arp packet.
+	 * Then, if this is a request vs response, the information that we 
+	 * are going to print to the screen is going to be different in either case. */
+	arp_packet* arp_pkt = (arp_packet*) pkt -> data;
+	terminal_setcolor(VGA_COLOR_LIGHT_GREY);
+	if(ntohs(arp_pkt -> oper) & ARP_REQ) { 
+		arp_print("ARP REQ from IP: ");
+		print_ip(arp_pkt -> spa);
+		arp_print(" MAC: ");
+		print_mac(arp_pkt -> sha);
+		arp_print(" Looking for IP: ");
+		print_ip(arp_pkt -> tpa);
+	} else {
+		arp_print("ARP REP from IP: ");
+		print_ip(arp_pkt -> spa);
+		arp_print(" MAC: ");
+		print_mac(arp_pkt -> sha);
+	}
+	arp_print("\n");
+	terminal_setcolor(VGA_COLOR_WHITE);
+}
+
+static void print_arp_tx(pkt_buff* pkt) {
+	/* Cast, then check whether we are requesting or responding. */
+	arp_packet* arp_pkt = (arp_packet*) pkt -> data;
+	terminal_setcolor(VGA_COLOR_LIGHT_GREY);
+	if(ntohs(arp_pkt -> oper) & ARP_REP) { 
+		arp_print("ARP REP to IP: ");
+		print_ip(arp_pkt -> tpa);
+		arp_print(" MAC: ");
+		print_mac(arp_pkt -> tha);
+		arp_print(" from IP: ");
+		print_ip(arp_pkt -> spa);
+		arp_print(" MAC: ");
+		print_mac(arp_pkt -> sha);
+	} else {
+		/* TODO: Once we have to ARP for MAC address, figure this out. */
+	}
+	arp_print("\n");
+	terminal_setcolor(VGA_COLOR_WHITE);
 }
 
 static void print_arp_cache() {
@@ -115,7 +169,7 @@ static void arp_update_cache(arp_packet* packet) {
 	cache -> state = GOOD;
 }
 
-/* Send a ARP request Packet */
+/* TODO: Send a ARP request Packet */
 static void arp_req() {
 	
 }
@@ -149,11 +203,11 @@ static void arp_resp(pkt_buff* pkt) {
 	 * As this is a response, also initialize the size. */
 	pkt -> n_type = NET_ARP;
 	pkt -> size = sizeof(arp_packet);
+	print_arp_tx(pkt);
 
 	/* Pass this down to ethernet layer.
 	 * Eth layer needs to know destination MAC and size. */
  	eth_send(pkt);	
-	// print_arp_info((arp_packet*)pkt -> data);
 }
 
 /* Init first entry of ARP cache */
@@ -165,8 +219,8 @@ void arp_recv(pkt_buff* pkt) {
 	/* Cast to ARP packet. Then, depending on the Operation field, we 
 	 * know to either update ARP cache or create a response. */
 	arp_packet* arp = (arp_packet*) pkt -> data;
-	// print_arp_info(arp);
-	
+	print_arp_rx(pkt);
+
 	/* Regardless of whether this is meant for us or not, we still update ARP cache. */
 	/* We can also update this packets senders IP */
 	arp_update_cache(arp);

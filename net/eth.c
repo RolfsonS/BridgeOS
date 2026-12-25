@@ -12,6 +12,8 @@
 #include <net/arp.h>
 #include <net/ip4.h>
 
+#include <drivers/terminal.h>
+
 /* Similar to IP4, general printing for ethernet is turned OFF by default. */
 #define PRINT_ETH_INFO
 
@@ -53,11 +55,12 @@ static const eth_type_handler handlers[ETHER_TYPES] = {
 static void print_eth_rx(pkt_buff* pkt) {
 	/* Cast the pkt_buff data to an eth frame. */
 	eth_frame* eth_frm = (eth_frame*) pkt -> data;
+	terminal_setcolor(VGA_COLOR_LIGHT_GREEN);
 
 	/* This makes things a little easier to work with. */
 	uint8_t* src = eth_frm -> src;
 	uint8_t* dst = eth_frm -> dest;
-	eth_print("ETH[RX] %d:%d:%d:%d:%d:%d -> %d:%d:%d:%d:%d:%d, EtherType: ",
+	eth_print("ETH[RX] %X:%X:%X:%X:%X:%X -> %X:%X:%X:%X:%X:%X, EtherType: ",
 			src[0], src[1], src[2], src[3], src[4], src[5],
 			dst[0], dst[1], dst[2], dst[3], dst[4], dst[5]);
 	/* Depending on what is stored in the Ethertype, print the relevant info. */
@@ -73,13 +76,16 @@ static void print_eth_rx(pkt_buff* pkt) {
 			eth_print("UNKNWON");
 	}
 	eth_print("\n");
+	terminal_setcolor(VGA_COLOR_WHITE);
 }
 static void print_eth_tx(pkt_buff* pkt) {
 	/* If confused, look at the function above. */
 	eth_frame* eth_frm = (eth_frame*) pkt -> data;
+	terminal_setcolor(VGA_COLOR_LIGHT_GREEN);
+
 	uint8_t* src = eth_frm -> src;
 	uint8_t* dst = eth_frm -> dest;
-	eth_print("ETH[RX] %d:%d:%d:%d:%d:%d -> %d:%d:%d:%d:%d:%d, EtherType: ",
+	eth_print("ETH[TX] %X:%X:%X:%X:%X:%X -> %X:%X:%X:%X:%X:%X, EtherType: ",
 			src[0], src[1], src[2], src[3], src[4], src[5],
 			dst[0], dst[1], dst[2], dst[3], dst[4], dst[5]);
 	uint16_t type = ntohs(eth_frm -> type);
@@ -94,6 +100,7 @@ static void print_eth_tx(pkt_buff* pkt) {
 			eth_print("UNKNWON");
 	}
 	eth_print("\n");
+	terminal_setcolor(VGA_COLOR_WHITE);
 }
 
 /* Print the ethernet frame info.

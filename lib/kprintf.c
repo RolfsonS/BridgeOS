@@ -9,6 +9,7 @@ void print_signed_decimal(int32_t);
 void print_unsigned_decimal(uint32_t);
 void print_byte_bin(uint8_t);
 void print_hex(uint32_t);
+void print_hex_clean(uint32_t);
 char fetch_entry(uint8_t);
 
 void kprintf(const char* format, ...) {
@@ -48,6 +49,11 @@ void kprintf(const char* format, ...) {
 				case 'x':
 					uint32_t x = (uint32_t) va_arg(arg, unsigned int);
 					print_hex(x);
+					break;
+				/* Hex case with no 0x in front (ex. MAC addresses) */
+				case 'X':
+					uint32_t X = (uint32_t) va_arg(arg, unsigned int);
+					print_hex_clean(X);
 					break;
 				/* Unsigned decimal case */	
 				case 'u': 
@@ -132,14 +138,32 @@ void print_byte_bin(uint8_t byte){
 	kputs(buf);
 }
 
-void print_hex(uint32_t hex) {
-	if(hex == 0) {
-		kputchar('0');
-	}
-	
+/* Print the hex value without the leading 0x. */
+void print_hex_clean(uint32_t hex) {
 	char buf[11];
 	char* loc = buf + 10;
 	*loc = '\0';
+
+	if(hex == 0) {
+		*--loc = '0';
+	}
+
+	while(hex != 0) {
+		--loc;
+		*loc = fetch_entry(hex % 16);
+		hex /= 16;
+	}
+	kputs(loc);
+}
+
+void print_hex(uint32_t hex) {
+	char buf[11];
+	char* loc = buf + 10;
+	*loc = '\0';
+
+	if(hex == 0) {
+		*--loc = '0';
+	}
 
 	while(hex != 0) {
 		--loc;
