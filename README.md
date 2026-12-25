@@ -6,7 +6,7 @@ Ensure QEMU and netcat are installed. Installation varies based on OS and distro
 ```sh
 sudo apt install qemu-system-x86 netcat-openbsd
 ```
-1. Download `bridgeos.iso` in Releases. 
+1. Download [`bridgeos.iso`](https://github.com/RolfsonS/BridgeOS/releases/download/v0.1.0-rc1/bridgeos.iso).
 2. Boot it with the following command:
 ``` 
 qemu-system-i386 -cdrom bridgeos.iso -netdev user,id=n0,net=192.168.100.0/24,host=192.168.100.1,hostfwd=udp::5555-192.168.100.2:5555 -device e1000,netdev=n0
@@ -28,7 +28,7 @@ Observe the packet traced throughout the BridgeOS kernel networking stack. The m
 ## Layout 
 |Path | Contents |
 |---|---|
-| `arch/i386`/ | Boot code, GDT/IDT, interrupts, context switch, paging |
+| `arch/i386/` | Boot code, GDT/IDT, interrupts, context switch, paging |
 | `drivers/` | e1000, PCI, VGA terminal |
 | `kernel/` | Entry point and scheduler |
 | `lib/` | Print and string functions |
