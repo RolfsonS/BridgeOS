@@ -178,8 +178,11 @@ void ip4_recv(pkt_buff* pkt) {
 
 	/* Increment... FIX! */
 	pkt_buff_pull(pkt, header_len);
-	/* Call the relevant L4 Protocol. */
-	handlers[protocol].handler(pkt);
+
+	/* Call the relevant L4 Protocol, if it is not NULL*/
+	if(handlers[protocol].handler) {
+		handlers[protocol].handler(pkt);
+	}
 }
 
 uint8_t* ret_ip(void) {

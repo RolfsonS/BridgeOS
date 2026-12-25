@@ -90,7 +90,8 @@ static void print_arp_rx(pkt_buff* pkt) {
 	 * Then, if this is a request vs response, the information that we 
 	 * are going to print to the screen is going to be different in either case. */
 	arp_packet* arp_pkt = (arp_packet*) pkt -> data;
-	terminal_setcolor(VGA_COLOR_LIGHT_GREY);
+	terminal_setcolor(VGA_COLOR_LIGHT_RED);
+	
 	if(ntohs(arp_pkt -> oper) & ARP_REQ) { 
 		arp_print("ARP REQ from IP: ");
 		print_ip(arp_pkt -> spa);
@@ -111,7 +112,8 @@ static void print_arp_rx(pkt_buff* pkt) {
 static void print_arp_tx(pkt_buff* pkt) {
 	/* Cast, then check whether we are requesting or responding. */
 	arp_packet* arp_pkt = (arp_packet*) pkt -> data;
-	terminal_setcolor(VGA_COLOR_LIGHT_GREY);
+	terminal_setcolor(VGA_COLOR_LIGHT_RED);
+
 	if(ntohs(arp_pkt -> oper) & ARP_REP) { 
 		arp_print("ARP REP to IP: ");
 		print_ip(arp_pkt -> tpa);

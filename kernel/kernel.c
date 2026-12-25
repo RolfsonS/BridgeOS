@@ -49,6 +49,10 @@ void kernel_main(multiboot_info_t* mbd, uint32_t magic) {
 
 	init_multitasking();
 
+	kprintf("BridgeOS v0.1\n");
+	kprintf("Network Up: 192.168.100.2\n");
+	kprintf("Try: nc -u 127.0.0.1 5555\n\n");
+
 	while(1){
 	};
 }
